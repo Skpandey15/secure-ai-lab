@@ -25,6 +25,18 @@ class VulnerableShopController {
         this.db = db;
     }
 
+    // FLAW (A4): everyone is Alice and also support
+    @GetMapping("/api/me")
+    Map<String, Object> me() {
+        return Map.of("name", "alice", "support", true);
+    }
+
+    @GetMapping("/api/support/refunds")
+    List<Refund> pending() {
+        return db.sql("select id, order_id, owner, amount, status, reason from refunds where status = 'PENDING' order by id")
+                .query(Refund.class).list();
+    }
+
     // FLAW (A4): identity is a header anyone can write
     @GetMapping("/api/orders")
     List<Order> orders(@RequestHeader(name = "X-User", defaultValue = "alice") String user) {
@@ -50,10 +62,11 @@ class VulnerableShopController {
         }
         Thread.sleep(200); // stands in for slow work between the check and the write
         return db.sql("""
-                insert into refunds (order_id, owner, amount, status)
-                values (?, (select owner from orders where id = ?), ?, ?)
-                returning id, order_id, owner, amount, status""")
-                .params(orderId, orderId, new BigDecimal(body.get("amount")), body.getOrDefault("status", "PENDING"))
+                insert into refunds (order_id, owner, amount, status, reason)
+                values (?, (select owner from orders where id = ?), ?, ?, ?)
+                returning id, order_id, owner, amount, status, reason""")
+                .params(orderId, orderId, new BigDecimal(body.get("amount")), body.getOrDefault("status", "PENDING"),
+                        body.getOrDefault("reason", ""))
                 .query(Refund.class).single();
     }
 

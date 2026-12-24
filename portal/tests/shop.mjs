@@ -205,4 +205,6 @@ export function shopAttacks({ vulnerable, base, sql, admin, password, insider, s
     assert.match(actions, /ACCESS_DENIED/)
     assert.match(actions, /REFUND_REQUESTED/)
   })
+
+  return { customer, support: async () => (vulnerable ? browser() : as('sam')) }
 }

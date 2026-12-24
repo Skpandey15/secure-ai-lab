@@ -25,10 +25,11 @@ class SecurityConfig {
         source.registerCorsConfiguration("/**", cors);
         return http.cors(c -> c.configurationSource(source))
                 .csrf(c -> c.disable()) // FLAW (B3)
+                .headers(h -> h.frameOptions(f -> f.disable())) // FLAW (B5)
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/products", "/api/health", "/api/orders", "/api/orders/*",
-                                "/api/refunds", "/api/support/refunds/*").permitAll()
+                                "/api/refunds", "/api/me", "/api/support/refunds", "/api/support/refunds/*").permitAll()
                         .anyRequest().denyAll())
                 .build();
     }

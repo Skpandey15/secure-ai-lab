@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -37,7 +38,8 @@ class ShopController {
     }
 
     /** Only these fields can be sent; anything else in the JSON is ignored (A5). */
-    record RefundRequest(@NotNull Integer orderId, @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal amount) {}
+    record RefundRequest(@NotNull Integer orderId, @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal amount,
+            @Size(max = 500) String reason) {}
 
     record Decision(@NotNull Boolean approve) {}
 
@@ -65,10 +67,10 @@ class ShopController {
         try {
             return as(user, () -> {
                 Refund refund = db.sql("""
-                        insert into refunds (order_id, owner, amount)
-                        select id, owner, ? from orders where id = ? and owner = ? and total >= ?
-                        returning id, order_id, owner, amount, status""")
-                        .params(body.amount(), body.orderId(), user.getName(), body.amount())
+                        insert into refunds (order_id, owner, amount, reason)
+                        select id, owner, ?, ? from orders where id = ? and owner = ? and total >= ?
+                        returning id, order_id, owner, amount, status, reason""")
+                        .params(body.amount(), body.reason() == null ? "" : body.reason(), body.orderId(), user.getName(), body.amount())
                         .query(Refund.class).optional()
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Refund not possible"));
                 audit.record(user.getName(), "REFUND_REQUESTED", "refund " + refund.id() + " order " + refund.orderId() + " amount " + refund.amount());
@@ -81,7 +83,7 @@ class ShopController {
 
     @GetMapping("/api/support/refunds")
     List<Refund> pending(Authentication user) {
-        return as(user, () -> db.sql("select id, order_id, owner, amount, status from refunds where status = 'PENDING' order by id")
+        return as(user, () -> db.sql("select id, order_id, owner, amount, status, reason from refunds where status = 'PENDING' order by id")
                 .query(Refund.class).list());
     }
 

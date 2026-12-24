@@ -26,7 +26,9 @@ services:
       interval: 3s
       retries: 30
   ui:
-    build: ./ui
+    build:
+      context: ./ui
+      args: { DIST: dist-vulnerable }
     ports: ["127.0.0.1:8081:80"]
     depends_on:
       api: { condition: service_healthy }

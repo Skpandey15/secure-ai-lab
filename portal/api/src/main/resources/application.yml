@@ -19,6 +19,12 @@ server:
         same-site: strict
         path: /
 spring:
+  web:
+    error: # A9: an error says what went wrong, never how the server works
+      include-message: never
+      include-binding-errors: never
+      include-stacktrace: never
+      include-exception: false
   ssl:
     bundle:
       pem:
@@ -46,6 +52,12 @@ spring:
   config:
     activate:
       on-profile: vulnerable
+  web:
+    error: # FLAW (A9): hands the attacker the code path, the SQL and the library names
+      include-message: always
+      include-binding-errors: always
+      include-stacktrace: always
+      include-exception: true
   # FLAWS (D2, D5, I1): the superuser, a guessable password and no encryption
   datasource:
     url: jdbc:postgresql://db:5432/portal?sslmode=disable

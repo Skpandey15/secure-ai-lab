@@ -1,4 +1,4 @@
-# Order support portal: phases 1 and 2
+# Order support portal: phases 1 to 3
 
 React UI, Spring Boot API and PostgreSQL, in a hardened and a deliberately vulnerable version.
 The hardened stack has Keycloak login, customer and support roles, orders, refunds and an audit log.
@@ -64,6 +64,30 @@ cat portal/secrets/user_password
 | B9 | Any website may read answers | No cross-origin access |
 | D3 | Forgotten filter shows every order | Row-level security shows none |
 | D7 | Audit rows can be deleted | The app may only add them |
+
+## Phase 3 attacks: the screen and its errors
+
+| ID | Vulnerable | Hardened |
+| --- | --- | --- |
+| B1 | A refund reason is shown as HTML, and no content policy | React escapes it; scripts only from our own files |
+| B5 | Any site can frame the page | `frame-ancestors 'none'` and `X-Frame-Options: DENY` |
+| B6 | A key and the source maps are in the JavaScript | No frontend secrets, no source maps |
+| A9 | Stack traces, SQL and versions in errors | Generic errors, no version header |
+
+### Try the script injection yourself
+
+```bash
+docker compose -f portal/compose.vulnerable.yaml up -d --build --wait
+```
+
+Run `portal/run.sh` once first so the build output exists. Open http://127.0.0.1:8081, type this as the
+refund reason, choose **Request refund**, then reload:
+
+```html
+<img src=x onerror="document.querySelector('h1').textContent='XSS ran'">
+```
+
+The support screen runs it. In a real system it would act with the support user's session.
 
 ## Zero trust: every hop (hardened stack)
 

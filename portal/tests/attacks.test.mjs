@@ -6,6 +6,7 @@ import net from 'node:net'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { shopAttacks } from './shop.mjs'
+import { uiAttacks } from './ui.mjs'
 
 const vulnerable = process.env.MODE === 'vulnerable'
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -144,8 +145,9 @@ test('only listed endpoints answer', async () => {
   assert.equal((await fetch(`${base}/api/anything`)).status, vulnerable ? 403 : 401)
 })
 
-shopAttacks({
+const people = shopAttacks({
   vulnerable, base, sql, admin, password,
   secret: (name) => readFileSync(`${root}/secrets/${name}`, 'utf8'),
   insider: (network, args) => insider(network, NGINX, args),
 })
+uiAttacks({ vulnerable, base, admin, root, ...people })
