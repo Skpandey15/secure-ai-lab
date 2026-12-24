@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import net from 'node:net'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { shopAttacks } from './shop.mjs'
 
 const vulnerable = process.env.MODE === 'vulnerable'
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -25,8 +26,9 @@ const insider = (network, image, args) => spawnSync('docker', ['run', '--rm',
  * Connects to the database from the backend network. With `certificate` it presents that client
  * certificate; `sslmode` can switch encryption off. Returns the output, or throws the error text.
  */
-function sql(user, password, statement, { certificate = user, sslmode = vulnerable ? 'disable' : 'verify-full' } = {}) {
-  let target = `host=db dbname=portal user=${user} sslmode=${sslmode}`
+function sql(user, password, statement,
+  { certificate = user, database = 'portal', sslmode = vulnerable ? 'disable' : 'verify-full' } = {}) {
+  let target = `host=db dbname=${database} user=${user} sslmode=${sslmode}`
   if (sslmode !== 'disable') target += ' sslrootcert=/c/ca.crt'
   let prepare = ''
   if (certificate && !vulnerable) {
@@ -35,6 +37,17 @@ function sql(user, password, statement, { certificate = user, sslmode = vulnerab
   }
   const result = insider('backend', POSTGRES, ['bash', '-c',
     `${prepare}PGPASSWORD="$1" exec psql "$2" -tAc "$3"`, 'psql', password, target, statement])
+  if (result.status !== 0) throw new Error(result.stderr)
+  return result.stdout.trim()
+}
+
+/** Looks at or resets data as the database administrator, over the socket inside the database container. */
+function admin(statement) {
+  const file = vulnerable ? 'compose.vulnerable.yaml' : 'compose.yaml'
+  const args = ['-f', file, 'exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'portal', '-tAc', statement]
+  const plugin = spawnSync('docker', ['compose', 'version']).status === 0
+  const result = spawnSync(plugin ? 'docker' : 'docker-compose', plugin ? ['compose', ...args] : args,
+    { cwd: root, encoding: 'utf8' })
   if (result.status !== 0) throw new Error(result.stderr)
   return result.stdout.trim()
 }
@@ -79,7 +92,7 @@ test('D2: the application account can read private tables', () => {
     return
   }
   assert.equal(sql('app', password('app'), 'select count(*) from products'), '3')
-  assert.throws(() => sql('app', password('app'), 'select * from orders'), /permission denied/)
+  assert.throws(() => sql('app', password('app'), 'delete from orders'), /permission denied/)
   assert.throws(() => sql('app', password('app'), 'drop table products'), /must be owner/)
 })
 
@@ -119,7 +132,7 @@ test('Zero trust: a caller inside the network needs no identity to use the API',
 test('Zero trust: only the proxy may call the API', { skip: vulnerable && 'no certificates here' }, () => {
   assert.equal(callApi('proxy'), 200)
   assert.equal(callApi('rogue'), 0, 'a certificate from another authority must fail')
-  assert.equal(callApi('app'), 403, 'a trusted certificate of another service is still refused')
+  assert.equal(callApi('app'), 401, 'a trusted certificate of another service is still refused')
 })
 
 test('I1: the browser connection can be made without TLS', async () => {
@@ -128,5 +141,11 @@ test('I1: the browser connection can be made without TLS', async () => {
 })
 
 test('only listed endpoints answer', async () => {
-  assert.equal((await fetch(`${base}/api/anything`)).status, 403)
+  assert.equal((await fetch(`${base}/api/anything`)).status, vulnerable ? 403 : 401)
+})
+
+shopAttacks({
+  vulnerable, base, sql, admin, password,
+  secret: (name) => readFileSync(`${root}/secrets/${name}`, 'utf8'),
+  insider: (network, args) => insider(network, NGINX, args),
 })

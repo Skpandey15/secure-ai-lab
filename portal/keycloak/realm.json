@@ -1,0 +1,47 @@
+{
+  "realm": "portal",
+  "enabled": true,
+  "sslRequired": "all",
+  "registrationAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 300,
+  "maxFailureWaitSeconds": 900,
+  "accessTokenLifespan": 300,
+  "eventsEnabled": true,
+  "eventsListeners": ["jboss-logging"],
+  "roles": { "realm": [{ "name": "CUSTOMER" }, { "name": "SUPPORT" }] },
+  "users": [
+    { "username": "alice", "enabled": true, "emailVerified": true, "email": "alice@lab.test", "firstName": "Alice", "lastName": "Lab",
+      "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["CUSTOMER"] },
+    { "username": "bob", "enabled": true, "emailVerified": true, "email": "bob@lab.test", "firstName": "Bob", "lastName": "Lab",
+      "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["CUSTOMER"] },
+    { "username": "sam", "enabled": true, "emailVerified": true, "email": "sam@lab.test", "firstName": "Sam", "lastName": "Lab",
+      "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["SUPPORT"] },
+    { "username": "dave", "enabled": true, "emailVerified": true, "email": "dave@lab.test", "firstName": "Dave", "lastName": "Lab",
+      "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["CUSTOMER"] }
+  ],
+  "clients": [
+    {
+      "clientId": "portal",
+      "secret": "${PORTAL_CLIENT_SECRET}",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["https://127.0.0.1:8443/login/oauth2/code/keycloak"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://127.0.0.1:8443/"
+      },
+      "protocolMappers": [
+        { "name": "roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": { "claim.name": "roles", "multivalued": "true", "jsonType.label": "String",
+                      "id.token.claim": "true", "access.token.claim": "true" } }
+      ]
+    }
+  ]
+}

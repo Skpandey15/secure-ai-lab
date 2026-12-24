@@ -1,28 +1,35 @@
 package portal;
 
+import java.util.List;
+
 import jakarta.servlet.DispatcherType;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/** Deny by default: only what is listed here can be called. */
+/** DELIBERATELY INSECURE: no login, no CSRF protection, any website may read the answers. */
 @Configuration
+@Profile("vulnerable")
 class SecurityConfig {
     @Bean
-    SecurityFilterChain chain(HttpSecurity http, @Value("${portal.allowed-caller:}") String caller) throws Exception {
-        return http.authorizeHttpRequests(a -> {
-            a.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
-            var listed = a.requestMatchers(HttpMethod.GET, "/api/products", "/api/health");
-            // Only the vulnerable profile leaves the caller empty: anyone on the network is accepted
-            if (caller.isEmpty()) {
-                listed.permitAll();
-            } else {
-                listed.access(ServiceIdentity.only(caller));
-            }
-            a.anyRequest().denyAll();
-        }).build();
+    SecurityFilterChain chain(HttpSecurity http) throws Exception {
+        var cors = new CorsConfiguration().applyPermitDefaultValues();
+        cors.setAllowedOrigins(null);
+        cors.setAllowedOriginPatterns(List.of("*")); // FLAW (B9)
+        cors.setAllowCredentials(true);
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", cors);
+        return http.cors(c -> c.configurationSource(source))
+                .csrf(c -> c.disable()) // FLAW (B3)
+                .authorizeHttpRequests(a -> a
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/api/products", "/api/health", "/api/orders", "/api/orders/*",
+                                "/api/refunds", "/api/support/refunds/*").permitAll()
+                        .anyRequest().denyAll())
+                .build();
     }
 }

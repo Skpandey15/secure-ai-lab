@@ -1,5 +1,6 @@
 portal:
   allowed-caller: proxy # the common name in the only client certificate we accept
+  public-url: https://127.0.0.1:8443
 server:
   port: 8443
   ssl:
@@ -8,7 +9,25 @@ server:
     trust-certificate: file:/certs/ca.crt
     client-auth: need # mutual TLS
     enabled-protocols: TLSv1.3
+  servlet:
+    session:
+      timeout: 15m
+      cookie: # B2: unreadable by scripts, HTTPS only, never sent from other sites
+        name: __Host-SESSION
+        secure: true
+        http-only: true
+        same-site: strict
+        path: /
 spring:
+  ssl:
+    bundle:
+      pem:
+        keycloak:
+          keystore:
+            certificate: file:/certs/api-client.crt
+            private-key: file:/certs/api-client.key
+          truststore:
+            certificate: file:/certs/ca.crt
   config:
     # Docker secrets appear as files; each file name becomes a property
     import: optional:configtree:/run/secrets/
@@ -34,6 +53,7 @@ spring:
     password: postgres
   flyway:
     url: jdbc:postgresql://db:5432/portal?sslmode=disable
+    locations: classpath:db/migration,classpath:db/vulnerable
     user: postgres
     password: postgres
 # FLAW (I1): plain HTTP and no idea who is calling

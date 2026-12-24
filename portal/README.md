@@ -1,7 +1,8 @@
-# Order support portal: phase 1 and phase 2 step one
+# Order support portal: phases 1 and 2
 
 React UI, Spring Boot API and PostgreSQL, in a hardened and a deliberately vulnerable version.
-There is no login yet, so the portal exposes only a public product search.
+The hardened stack has Keycloak login, customer and support roles, orders, refunds and an audit log.
+The vulnerable stack has no login: it believes an `X-User` header.
 
 ## Run
 
@@ -39,6 +40,31 @@ authority; do not add that authority to your system trust store. Stop with `down
 
 B8, I3, I5 and I6 are protections, not demonstrated attacks.
 
+## Sign in (hardened stack)
+
+Open https://127.0.0.1:8443 and choose **Sign in**. Users are `alice`, `bob` and `dave` (customers)
+and `sam` (support). They share one generated password:
+
+```bash
+cat portal/secrets/user_password
+```
+
+## Phase 2 attacks
+
+| ID | Vulnerable | Hardened |
+| --- | --- | --- |
+| A1 | Any order by number | Owner filter and row-level security |
+| A2 | Anyone approves refunds | `SUPPORT` role; nobody approves their own |
+| A3 | (no login) | Keycloak locks the account after 5 failures |
+| A4 | Identity from a header | Identity from the verified ID token in a server session |
+| A5 | Caller sets the refund status | Only `orderId` and `amount` are read |
+| A10 | Parallel requests create several refunds | Unique index |
+| B2 | (no login) | `__Host-` cookie, `Secure`, `HttpOnly`, `SameSite=Strict`; tokens stay on the server |
+| B3 | No CSRF protection | Token cookie echoed in a header |
+| B9 | Any website may read answers | No cross-origin access |
+| D3 | Forgotten filter shows every order | Row-level security shows none |
+| D7 | Audit rows can be deleted | The app may only add them |
+
 ## Zero trust: every hop (hardened stack)
 
 | Hop | Protection | Attack tried |
@@ -46,6 +72,8 @@ B8, I3, I5 and I6 are protections, not demonstrated attacks.
 | Browser to proxy | TLS 1.3 | Plain HTTP request |
 | Proxy to API | Mutual TLS; the API accepts only the proxy's certificate | No certificate, another authority's, another service's |
 | API to database | Mutual TLS and password; certificate name must match the user | No encryption, password without certificate, superuser |
+| Proxy and API to Keycloak | Mutual TLS | No certificate |
+| Keycloak to database | Mutual TLS and password; its own database | The app account opening it |
 
 `setup-certs.sh` creates the lab authority and one certificate per service in `secrets/certs`.
 Each container mounts only its own private key. Certificates last 30 days; renew with
@@ -58,5 +86,8 @@ not capture network traffic.
 
 - Gradle checksums were recorded from the first download, so they detect later changes only.
 - No certificate revocation or automatic renewal. Containers are not yet hardened (phase 7).
-- Login, user permissions and the audit log come in phase 2 step two.
+- Orders are keyed by username. A real application should use the immutable `sub` claim.
+- Keycloak accepts any certificate from the lab authority; only the API checks which service calls.
+- Sessions live in one API instance's memory. Failed passwords are logged by Keycloak, not in `audit_log`.
+- The React screens are not covered by automated tests.
 - Updating a dependency needs `./gradlew --write-verification-metadata sha256 build`.

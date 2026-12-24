@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 mkdir -p secrets/certs
 chmod 700 secrets
 cd secrets/certs
-[ "${1:-}" != "--force" ] && [ -f done ] && exit 0
+[ "${1:-}" != "--force" ] && [ -f done-v2 ] && exit 0
 rm -f ./*
 
 ca() { # name
@@ -32,13 +32,16 @@ ca rogue-ca # an attacker's authority, used only by the tests
 issue ui localhost ca serverAuth "DNS:localhost,IP:127.0.0.1"
 issue api api ca serverAuth "DNS:api"
 issue db db ca serverAuth "DNS:db"
+issue keycloak keycloak ca serverAuth "DNS:keycloak"
+issue api-client api ca clientAuth # the API calling Keycloak
+issue keycloak-db keycloak ca clientAuth
 issue proxy proxy ca clientAuth
 # PostgreSQL matches the common name against the database user
 issue app app ca clientAuth
 issue migrator migrator ca clientAuth
 issue rogue proxy rogue-ca clientAuth
 # The PostgreSQL JDBC driver wants the key in PKCS#8 DER form
-for n in app migrator; do
+for n in app migrator keycloak-db; do
     openssl pkcs8 -topk8 -inform PEM -outform DER -nocrypt -in "$n.key" -out "$n.pk8"
 done
 
@@ -46,4 +49,4 @@ done
 # The authority keys are mounted nowhere.
 chmod 644 ./*.crt ./*.key ./*.pk8
 chmod 600 ca.key rogue-ca.key
-touch done
+touch done-v2
