@@ -1,4 +1,5 @@
-# Hardened stack. Only the proxy is published, and only on this machine.
+# Hardened stack. Only the proxy is published, and only on this machine. Every hop uses TLS.
+# Each service mounts only its own private key; the authority keys are mounted nowhere.
 name: portal
 services:
   db:
@@ -9,26 +10,47 @@ services:
     secrets: [postgres_password, app_password, migrator_password]
     volumes:
       - ./db/roles.sh:/docker-entrypoint-initdb.d/roles.sh:ro
+      - ./db/start-tls.sh:/usr/local/bin/start-tls.sh:ro
+      - ./db/pg_hba.conf:/etc/portal/pg_hba.conf:ro
+      - ./secrets/certs/db.crt:/certs/db.crt:ro
+      - ./secrets/certs/db.key:/certs/db.key:ro
+      - ./secrets/certs/ca.crt:/certs/ca.crt:ro
       - pgdata:/var/lib/postgresql/data
+    entrypoint: ["/usr/local/bin/start-tls.sh"]
     networks: [backend]
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "portal"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5432"] # open port only, so no failed logins
       interval: 3s
       retries: 30
   api:
     build: ./api
     secrets: [app_password, migrator_password]
+    volumes:
+      - ./secrets/certs/ca.crt:/certs/ca.crt:ro
+      - ./secrets/certs/api.crt:/certs/api.crt:ro
+      - ./secrets/certs/api.key:/certs/api.key:ro
+      - ./secrets/certs/app.crt:/certs/app.crt:ro
+      - ./secrets/certs/app.pk8:/certs/app.pk8:ro
+      - ./secrets/certs/migrator.crt:/certs/migrator.crt:ro
+      - ./secrets/certs/migrator.pk8:/certs/migrator.pk8:ro
     depends_on:
       db: { condition: service_healthy }
     networks: [frontend, backend]
+    # Calling the API now needs the proxy's certificate, so only check that the port is open
     healthcheck:
-      # The Java image has no curl, so speak HTTP with bash
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /api/health HTTP/1.0\\r\\n\\r' >&3 && grep -q ok <&3"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
       interval: 3s
       retries: 30
   ui:
     build: ./ui
-    ports: ["127.0.0.1:8080:80"]
+    ports: ["127.0.0.1:8443:443"]
+    volumes:
+      - ./ui/nginx.tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./secrets/certs/ui.crt:/certs/ui.crt:ro
+      - ./secrets/certs/ui.key:/certs/ui.key:ro
+      - ./secrets/certs/ca.crt:/certs/ca.crt:ro
+      - ./secrets/certs/proxy.crt:/certs/proxy.crt:ro
+      - ./secrets/certs/proxy.key:/certs/proxy.key:ro
     depends_on:
       api: { condition: service_healthy }
     networks: [frontend]

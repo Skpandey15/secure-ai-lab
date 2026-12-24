@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 compose() { if docker compose version >/dev/null 2>&1; then docker compose "$@"; else docker-compose "$@"; fi; }
 
 ./setup-secrets.sh
+./setup-certs.sh
 (cd .. && ./gradlew :portal-api:bootJar -q)
 (cd ui && npm ci && npm run build)
 
@@ -13,7 +14,7 @@ for mode in vulnerable hardened; do
     compose -f "$file" down -v
     compose -f "$file" up -d --build --wait
     status=0
-    MODE=$mode node --test tests/attacks.test.mjs || status=$?
+    MODE=$mode NODE_EXTRA_CA_CERTS="$PWD/secrets/certs/ca.crt" node --test tests/attacks.test.mjs || status=$?
     [ "$status" -eq 0 ] || compose -f "$file" logs --tail 40
     compose -f "$file" down -v
     [ "$status" -eq 0 ] || exit "$status"

@@ -1,13 +1,25 @@
+portal:
+  allowed-caller: proxy # the common name in the only client certificate we accept
+server:
+  port: 8443
+  ssl:
+    certificate: file:/certs/api.crt
+    certificate-private-key: file:/certs/api.key
+    trust-certificate: file:/certs/ca.crt
+    client-auth: need # mutual TLS
+    enabled-protocols: TLSv1.3
 spring:
   config:
     # Docker secrets appear as files; each file name becomes a property
     import: optional:configtree:/run/secrets/
   datasource:
-    url: jdbc:postgresql://db:5432/portal
+    # verify-full checks the database's certificate and name; our certificate identifies this account
+    url: jdbc:postgresql://db:5432/portal?sslmode=verify-full&sslrootcert=/certs/ca.crt&sslcert=/certs/app.crt&sslkey=/tmp/tls/app.pk8
     # A limited account for running, a separate one for changing the schema (D2)
     username: app
     password: ${app_password}
   flyway:
+    url: jdbc:postgresql://db:5432/portal?sslmode=verify-full&sslrootcert=/certs/ca.crt&sslcert=/certs/migrator.crt&sslkey=/tmp/tls/migrator.pk8
     user: migrator
     password: ${migrator_password}
 ---
@@ -15,10 +27,19 @@ spring:
   config:
     activate:
       on-profile: vulnerable
-  # FLAWS (D2, D5): everything runs as the database superuser with a guessable password
+  # FLAWS (D2, D5, I1): the superuser, a guessable password and no encryption
   datasource:
+    url: jdbc:postgresql://db:5432/portal?sslmode=disable
     username: postgres
     password: postgres
   flyway:
+    url: jdbc:postgresql://db:5432/portal?sslmode=disable
     user: postgres
     password: postgres
+# FLAW (I1): plain HTTP and no idea who is calling
+server:
+  port: 8080
+  ssl:
+    enabled: false
+portal:
+  allowed-caller: ""
