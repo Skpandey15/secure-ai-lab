@@ -1,0 +1,34 @@
+# DELIBERATELY INSECURE stack for the attack lessons. Ports are bound to 127.0.0.1 only.
+name: portal-vulnerable
+services:
+  db:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    environment:
+      POSTGRES_DB: portal
+      POSTGRES_PASSWORD: postgres # FLAW (D5): default password, committed to Git
+    ports: ["127.0.0.1:55432:5432"] # FLAW (D4): database reachable from outside the stack
+    volumes:
+      - ./db/roles-vulnerable.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "portal"]
+      interval: 3s
+      retries: 30
+  api:
+    build: ./api
+    environment:
+      SPRING_PROFILES_ACTIVE: vulnerable
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      # The Java image has no curl, so speak HTTP with bash
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /api/health HTTP/1.0\\r\\n\\r' >&3 && grep -q ok <&3"]
+      interval: 3s
+      retries: 30
+  ui:
+    build: ./ui
+    ports: ["127.0.0.1:8081:80"]
+    depends_on:
+      api: { condition: service_healthy }
+volumes:
+  pgdata:

@@ -3,6 +3,8 @@
 A small order-support assistant in two versions: one deliberately insecure (`vulnerable` profile)
 and one hardened (default). The same attacks run against both.
 
+The full-stack portal (React, API, PostgreSQL) is in [portal/](portal/README.md).
+
 ## Run
 
 Needs JDK 26.

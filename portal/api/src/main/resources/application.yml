@@ -1,0 +1,24 @@
+spring:
+  config:
+    # Docker secrets appear as files; each file name becomes a property
+    import: optional:configtree:/run/secrets/
+  datasource:
+    url: jdbc:postgresql://db:5432/portal
+    # A limited account for running, a separate one for changing the schema (D2)
+    username: app
+    password: ${app_password}
+  flyway:
+    user: migrator
+    password: ${migrator_password}
+---
+spring:
+  config:
+    activate:
+      on-profile: vulnerable
+  # FLAWS (D2, D5): everything runs as the database superuser with a guessable password
+  datasource:
+    username: postgres
+    password: postgres
+  flyway:
+    user: postgres
+    password: postgres
