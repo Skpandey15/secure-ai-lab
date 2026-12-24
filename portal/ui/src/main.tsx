@@ -1,6 +1,7 @@
 import { StrictMode, useCallback, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Reason } from './Reason'
+import { Answer } from './Answer'
 
 const UNSAFE = import.meta.env.MODE === 'vulnerable'
 
@@ -84,6 +85,45 @@ function MyOrders() {
   )
 }
 
+function Assistant() {
+  const [message, setMessage] = useState('')
+  const [turns, setTurns] = useState<{ user: string; assistant: string; actions: string[] }[]>([])
+  const [busy, setBusy] = useState(false)
+
+  async function ask() {
+    setBusy(true)
+    const response = await post('/api/chat', { message })
+    const body = response.ok ? await response.json() : { reply: 'Not available just now', actions: [] }
+    setTurns((t) => [...t, { user: message, assistant: body.reply, actions: body.actions }])
+    setMessage('')
+    setBusy(false)
+  }
+
+  return (
+    <section>
+      <h2>Assistant</h2>
+      <p>It can be wrong. Only the lines marked "Done" come from the system.</p>
+      {turns.map((t, i) => (
+        <div key={i}>
+          <p>You: {t.user}</p>
+          <p>
+            Assistant: <Answer text={t.assistant} unsafe={UNSAFE} />
+          </p>
+          {t.actions.map((a) => (
+            <p key={a}>Done: {a}</p>
+          ))}
+        </div>
+      ))}
+      <label>
+        Ask about your orders <input value={message} maxLength={500} onChange={(e) => setMessage(e.target.value)} />
+      </label>{' '}
+      <button disabled={busy || !message} onClick={ask}>
+        {busy ? 'Thinking' : 'Ask'}
+      </button>
+    </section>
+  )
+}
+
 function Support() {
   const [refunds, setRefunds] = useState<Refund[]>([])
   const load = useCallback(() => {
@@ -140,6 +180,7 @@ function App() {
       <Products />
       {/* The vulnerable stack treats you as both, so one screen can attack the other */}
       {me && (UNSAFE || !me.support) && <MyOrders />}
+      {me && (UNSAFE || !me.support) && <Assistant />}
       {me?.support && <Support />}
     </main>
   )

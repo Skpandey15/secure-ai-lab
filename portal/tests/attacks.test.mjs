@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { shopAttacks } from './shop.mjs'
 import { uiAttacks } from './ui.mjs'
+import { aiAttacks } from './ai.mjs'
 
 const vulnerable = process.env.MODE === 'vulnerable'
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -151,3 +152,4 @@ const people = shopAttacks({
   insider: (network, args) => insider(network, NGINX, args),
 })
 uiAttacks({ vulnerable, base, admin, root, ...people })
+aiAttacks({ vulnerable, admin, ...people })

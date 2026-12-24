@@ -1,0 +1,10 @@
+# Optional: use the real local model instead of the scripted one.
+#   docker compose -f compose.yaml -f compose.ollama.yaml up -d --build --wait
+# Note: the hop from the API to Ollama on this machine is plain HTTP with no authentication.
+services:
+  api:
+    environment:
+      PORTAL_MODEL: ollama
+      SPRING_AI_MODEL_CHAT: ollama
+      SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
+    extra_hosts: ["host.docker.internal:host-gateway"]

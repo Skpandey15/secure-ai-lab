@@ -1,6 +1,7 @@
 portal:
   allowed-caller: proxy # the common name in the only client certificate we accept
   public-url: https://127.0.0.1:8443
+  model: scripted # "ollama" uses the real local model (compose.ollama.yaml)
 server:
   port: 8443
   ssl:
@@ -19,6 +20,14 @@ server:
         same-site: strict
         path: /
 spring:
+  ai:
+    model:
+      chat: none
+      embedding: none
+    ollama:
+      chat:
+        model: devstral-small-2
+        num-predict: 300 # AI10: a reply cannot run on for ever
   web:
     error: # A9: an error says what went wrong, never how the server works
       include-message: never

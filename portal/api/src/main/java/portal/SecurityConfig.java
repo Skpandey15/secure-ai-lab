@@ -29,7 +29,8 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/products", "/api/health", "/api/orders", "/api/orders/*",
-                                "/api/refunds", "/api/me", "/api/support/refunds", "/api/support/refunds/*").permitAll()
+                                "/api/refunds", "/api/me", "/api/support/refunds", "/api/support/refunds/*",
+                                "/api/chat", "/api/chat/history").permitAll()
                         .anyRequest().denyAll())
                 .build();
     }
