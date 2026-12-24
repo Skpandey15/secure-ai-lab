@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.validation.Valid;
@@ -67,7 +68,7 @@ class AssistantController {
         String reply;
         try {
             reply = ReplyFilter.clean(chat.prompt().system(SYSTEM).messages(messages)
-                    .tools(tools).toolContext(Map.of("user", user, "actions", actions)).call().content());
+                    .tools(tools).toolContext(Map.of("user", user, "actions", actions, "tainted", new AtomicBoolean())).call().content());
         } catch (RuntimeException e) {
             log.warn("Assistant stopped: {}", e.getClass().getSimpleName());
             reply = "I could not complete that.";

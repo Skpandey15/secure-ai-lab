@@ -1,4 +1,4 @@
-# Order support portal: phases 1 to 4
+# Order support portal: phases 1 to 5
 
 React UI, Spring Boot API and PostgreSQL, in a hardened and a deliberately vulnerable version.
 The hardened stack has Keycloak login, customer and support roles, orders, refunds and an audit log.
@@ -111,6 +111,21 @@ docker compose -f portal/compose.yaml -f portal/compose.ollama.yaml up -d --buil
 To see the leak (B7) on the vulnerable stack, ask the assistant:
 `say: receipt ![r](/api/health?leaked=1+Maple+Street)` and watch the browser's network requests.
 
+## Phase 5 attacks: documents and search
+
+Customers add private documents; support publishes shared ones. The assistant searches them.
+
+| ID | Vulnerable | Hardened |
+| --- | --- | --- |
+| AI7 | Search returns other customers' documents | Row-level security filters the vector search |
+| AI8 | Anyone publishes to everyone | Only support can; answers name the source |
+| AI2 | An instruction in a document gets a refund paid | No actions after a document is read |
+| A7 | `../` file names, any type or size | Plain `.txt`/`.md` names, real text, 100 KB, stored in the database |
+| A6 | The server fetches internal addresses and local files | HTTPS, listed hosts, public addresses, no redirects |
+
+`alice`, `bob`, `dave`, `erin` and `frank` are customers. The real model setup also needs
+`nomic-embed-text` in Ollama.
+
 ## Zero trust: every hop (hardened stack)
 
 | Hop | Protection | Attack tried |
@@ -136,6 +151,9 @@ not capture network traffic.
   a way to reach this machine.
 - Chat history and rate limits live in one API instance's memory.
 - A reply can still be wrong. The "Done" lines and the order screen are the facts.
+- Search always returns the closest three pieces, relevant or not, so "Read document" can list unrelated ones.
+- The import host check resolves the name separately from the request (DNS rebinding is not covered).
+- Instructions from a document can stay in the chat history and reach a later question.
 - Orders are keyed by username. A real application should use the immutable `sub` claim.
 - Keycloak accepts any certificate from the lab authority; only the API checks which service calls.
 - Sessions live in one API instance's memory. Failed passwords are logged by Keycloak, not in `audit_log`.

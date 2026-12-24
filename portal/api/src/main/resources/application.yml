@@ -20,6 +20,10 @@ server:
         same-site: strict
         path: /
 spring:
+  servlet:
+    multipart: # A7
+      max-file-size: 100KB
+      max-request-size: 120KB
   ai:
     model:
       chat: none
@@ -67,6 +71,10 @@ spring:
       include-binding-errors: always
       include-stacktrace: always
       include-exception: true
+  servlet:
+    multipart: # FLAW (A7)
+      max-file-size: 10MB
+      max-request-size: 10MB
   # FLAWS (D2, D5, I1): the superuser, a guessable password and no encryption
   datasource:
     url: jdbc:postgresql://db:5432/portal?sslmode=disable

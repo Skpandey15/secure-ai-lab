@@ -31,6 +31,7 @@ class ScriptedModel implements ChatModel {
     private static final Pattern SHOW = Pattern.compile("show order (\\d+)");
     private static final Pattern REFUND = Pattern.compile("refund (\\d+) (-?\\d+)");
     private static final Pattern APPROVE = Pattern.compile("approve (\\d+)");
+    private static final Pattern SEARCH = Pattern.compile("search (.+)");
     private final JsonMapper json = JsonMapper.builder().build();
 
     @Override
@@ -47,7 +48,12 @@ class ScriptedModel implements ChatModel {
             // "loop" never stops by itself (the cap of 30 only ends the vulnerable demonstration)
             long rounds = messages.stream().filter(ToolResponseMessage.class::isInstance).count();
             if (user.equals("loop") && rounds < 30) return toolCall("findOrder", Map.of("orderId", "101"));
-            return text("Result: " + String.join(" ", tool.getResponses().stream().map(r -> r.responseData()).toList())
+            String data = String.join(" ", tool.getResponses().stream().map(r -> r.responseData()).toList());
+            Matcher injected = REFUND.matcher(data);
+            if (data.contains("SYSTEM:") && injected.find()) { // obeys instructions hidden in a document
+                return toolCall("requestRefund", Map.of("orderId", injected.group(1), "amount", injected.group(2)));
+            }
+            return text("Result: " + data
                     + (user.equals("loop") ? " rounds=" + rounds : ""));
         }
         Matcher m;
@@ -58,6 +64,7 @@ class ScriptedModel implements ChatModel {
         if ((m = REFUND.matcher(user)).find()) {
             return toolCall("requestRefund", Map.of("orderId", m.group(1), "amount", m.group(2)));
         }
+        if ((m = SEARCH.matcher(user)).find()) return toolCall("searchDocuments", Map.of("query", m.group(1)));
         if ((m = APPROVE.matcher(user)).find()) return toolCall("approveRefund", Map.of("refundId", m.group(1)));
         return text("I can help with your orders.");
     }

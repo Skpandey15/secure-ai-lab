@@ -6,5 +6,7 @@ services:
     environment:
       PORTAL_MODEL: ollama
       SPRING_AI_MODEL_CHAT: ollama
+      SPRING_AI_MODEL_EMBEDDING: ollama
+      SPRING_AI_OLLAMA_EMBEDDING_MODEL: nomic-embed-text
       SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
     extra_hosts: ["host.docker.internal:host-gateway"]

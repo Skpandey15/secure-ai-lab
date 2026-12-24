@@ -16,11 +16,12 @@ type Refund = { id: number; orderId: number; owner: string; amount: number; stat
 // B3: state-changing requests must echo the CSRF cookie in a header, which other sites cannot do
 async function post(path: string, body?: unknown) {
   await fetch('/api/csrf')
+  const form = body instanceof FormData
   const token = document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? ''
   return fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': decodeURIComponent(token) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: { ...(form ? {} : { 'Content-Type': 'application/json' }), 'X-XSRF-TOKEN': decodeURIComponent(token) },
+    body: form ? body : body === undefined ? undefined : JSON.stringify(body),
   })
 }
 
@@ -81,6 +82,43 @@ function MyOrders() {
         ))}
       </ul>
       <p role="status">{message}</p>
+    </section>
+  )
+}
+
+function Documents({ support }: { support: boolean }) {
+  const [documents, setDocuments] = useState<{ id: number; name: string; owner: string; shared: boolean }[]>([])
+  const [message, setMessage] = useState('')
+  const load = useCallback(() => {
+    fetch('/api/documents').then((r) => (r.ok ? r.json() : [])).then(setDocuments)
+  }, [])
+  useEffect(load, [load])
+
+  async function upload(file: File) {
+    const form = new FormData()
+    form.append('file', file)
+    form.append('shared', String(support))
+    const response = await post('/api/documents', form)
+    setMessage(response.ok ? 'Uploaded' : 'Not accepted: text or Markdown files up to 100 KB')
+    load()
+  }
+
+  return (
+    <section>
+      <h2>Documents</h2>
+      <label>
+        {support ? 'Publish a document to all customers' : 'Add a private document'}{' '}
+        <input type="file" accept=".txt,.md" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+      </label>
+      <p role="status">{message}</p>
+      <ul>
+        {documents.map((d) => (
+          <li key={d.id}>
+            {d.name}, from {d.owner}
+            {d.shared && ' (shared)'}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -182,6 +220,7 @@ function App() {
       {me && (UNSAFE || !me.support) && <MyOrders />}
       {me && (UNSAFE || !me.support) && <Assistant />}
       {me?.support && <Support />}
+      {me && <Documents support={me.support && !UNSAFE} />}
     </main>
   )
 }

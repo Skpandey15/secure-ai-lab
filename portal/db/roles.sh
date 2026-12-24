@@ -4,6 +4,8 @@ set -eu
 psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
     -v app="$(cat /run/secrets/app_password)" -v migrator="$(cat /run/secrets/migrator_password)" \
     -v keycloak="$(cat /run/secrets/keycloak_db_password)" <<'SQL'
+-- needs the administrator, so it cannot be a migration
+create extension vector;
 create role migrator login password :'migrator';
 create role app login password :'app';
 grant create, usage on schema public to migrator;

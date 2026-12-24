@@ -20,6 +20,10 @@
     { "username": "sam", "enabled": true, "emailVerified": true, "email": "sam@lab.test", "firstName": "Sam", "lastName": "Lab",
       "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["SUPPORT"] },
     { "username": "dave", "enabled": true, "emailVerified": true, "email": "dave@lab.test", "firstName": "Dave", "lastName": "Lab",
+      "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["CUSTOMER"] },
+    { "username": "erin", "enabled": true, "emailVerified": true, "email": "erin@lab.test", "firstName": "Erin", "lastName": "Lab",
+      "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["CUSTOMER"] },
+    { "username": "frank", "enabled": true, "emailVerified": true, "email": "frank@lab.test", "firstName": "Frank", "lastName": "Lab",
       "credentials": [{ "type": "password", "value": "${LAB_USER_PASSWORD}" }], "realmRoles": ["CUSTOMER"] }
   ],
   "clients": [

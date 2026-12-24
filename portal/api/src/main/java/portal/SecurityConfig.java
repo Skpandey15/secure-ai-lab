@@ -30,7 +30,8 @@ class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/products", "/api/health", "/api/orders", "/api/orders/*",
                                 "/api/refunds", "/api/me", "/api/support/refunds", "/api/support/refunds/*",
-                                "/api/chat", "/api/chat/history").permitAll()
+                                "/api/chat", "/api/chat/history",
+                                "/api/documents", "/api/documents/import").permitAll()
                         .anyRequest().denyAll())
                 .build();
     }

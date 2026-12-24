@@ -52,6 +52,7 @@ class LoginSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/refunds").access(customer)
                         .requestMatchers(HttpMethod.POST, "/api/chat").access(customer)
                         .requestMatchers(HttpMethod.GET, "/api/chat/history").access(customer)
+                        .requestMatchers("/api/documents", "/api/documents/import").access(anyUser)
                         .requestMatchers("/api/support/**").access(support)
                         .anyRequest().denyAll())
                 // B3: the SPA reads the token from a cookie and must send it back in a header

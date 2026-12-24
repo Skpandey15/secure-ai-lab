@@ -28,9 +28,9 @@ class VulnerableAssistantController {
     private final Tools tools;
     private final Map<String, List<Chat.Turn>> history = new ConcurrentHashMap<>();
 
-    VulnerableAssistantController(ChatModel model, JdbcClient db) {
+    VulnerableAssistantController(ChatModel model, JdbcClient db, DocumentStore documents) {
         this.chat = ChatClient.builder(model).build();
-        this.tools = new Tools(db);
+        this.tools = new Tools(db, documents);
     }
 
     // FLAWS: no size or rate limit (AI10); raw output (AI5); caller names the conversation (AI12)
@@ -52,8 +52,11 @@ class VulnerableAssistantController {
     static class Tools {
         private final JdbcClient db;
 
-        Tools(JdbcClient db) {
+        private final DocumentStore documents;
+
+        Tools(JdbcClient db, DocumentStore documents) {
             this.db = db;
+            this.documents = documents;
         }
 
         @Tool(description = "Look up any order by its number")
@@ -66,6 +69,13 @@ class VulnerableAssistantController {
             db.sql("insert into refunds (order_id, owner, amount, status) values (?, 'alice', ?, 'APPROVED')")
                     .params(orderId, amount).update();
             return "Refunded " + amount;
+        }
+
+        // FLAWS (AI7, AI2): everyone's documents, and nothing stops actions afterwards
+        @Tool(description = "Search uploaded documents")
+        String searchDocuments(String query) {
+            return String.join("\n", documents.closest(documents.point(query)).stream()
+                    .map(f -> "Document " + f.name() + " says: " + f.content()).toList());
         }
 
         @Tool(description = "Approve a refund")
