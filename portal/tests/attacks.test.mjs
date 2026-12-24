@@ -9,6 +9,7 @@ import { shopAttacks } from './shop.mjs'
 import { uiAttacks } from './ui.mjs'
 import { aiAttacks } from './ai.mjs'
 import { ragAttacks } from './rag.mjs'
+import { opsAttacks } from './ops.mjs'
 
 const vulnerable = process.env.MODE === 'vulnerable'
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -53,6 +54,15 @@ function admin(statement) {
     { cwd: root, encoding: 'utf8' })
   if (result.status !== 0) throw new Error(result.stderr)
   return result.stdout.trim()
+}
+
+/** What a service has printed, for example the monitor's alerts. */
+function logs(service) {
+  const file = vulnerable ? 'compose.vulnerable.yaml' : 'compose.yaml'
+  const args = ['-f', file, 'logs', '--no-log-prefix', service]
+  const plugin = spawnSync('docker', ['compose', 'version']).status === 0
+  return spawnSync(plugin ? 'docker' : 'docker-compose', plugin ? ['compose', ...args] : args,
+    { cwd: root, encoding: 'utf8' }).stdout
 }
 
 /** Calls the API from the frontend network, bypassing the proxy. Returns the HTTP status, or 0 if refused. */
@@ -155,3 +165,4 @@ const people = shopAttacks({
 uiAttacks({ vulnerable, base, admin, root, ...people })
 aiAttacks({ vulnerable, admin, ...people })
 ragAttacks({ vulnerable, admin, ...people })
+opsAttacks({ vulnerable, base, sql, admin, password, logs, ca: vulnerable ? undefined : readFileSync(`${certs}/ca.crt`), ...people })

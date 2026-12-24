@@ -23,6 +23,7 @@ import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequest
 import org.springframework.security.oauth2.core.oidc.user.OidcUserAuthority;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 /**
@@ -68,16 +69,17 @@ class LoginSecurityConfig {
                             audit.record("unknown", "LOGIN_FAILED", e.getClass().getSimpleName());
                             response.sendRedirect("/?login=failed");
                         }))
-                .logout(l -> l.logoutSuccessHandler((request, response, user) -> response.setStatus(204)))
+                .logout(l -> l.logoutSuccessHandler((request, response, user) -> {
+                    if (user != null) {
+                        audit.record(user.getName(), "LOGOUT", "session ended");
+                    }
+                    response.setStatus(204);
+                }))
+                .addFilterAfter(new RefusalAudit(audit), SecurityContextHolderFilter.class)
                 .exceptionHandling(e -> e
                         // An API answers 401, it does not redirect to a login page
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
-                        .accessDeniedHandler((request, response, denied) -> {
-                            var user = request.getUserPrincipal();
-                            audit.record(user == null ? "anonymous" : user.getName(), "ACCESS_DENIED",
-                                    request.getMethod() + " " + request.getRequestURI());
-                            response.sendError(403);
-                        }))
+                        .accessDeniedHandler((request, response, denied) -> response.sendError(403)))
                 .build();
     }
 

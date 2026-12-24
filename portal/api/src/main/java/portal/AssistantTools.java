@@ -54,6 +54,7 @@ class AssistantTools {
             Order order = shop.order(orderId, user(context));
             return "Order " + order.id() + ", total " + order.total() + ", address " + order.address();
         } catch (ResponseStatusException e) {
+            audit.record(user(context).getName(), "AI_REFUSED", "findOrder " + orderId);
             return "No such order";
         }
     }
@@ -62,6 +63,7 @@ class AssistantTools {
     String requestRefund(int orderId, BigDecimal amount, ToolContext context) {
         audit.record(user(context).getName(), "AI_TOOL", "requestRefund " + orderId + " " + amount);
         if (((AtomicBoolean) context.getContext().get("tainted")).get()) {
+            audit.record(user(context).getName(), "AI_REFUSED", "refund after reading a document");
             return "Refund not requested: a document was read in this question. Ask for the refund on its own.";
         }
         var request = new ShopController.RefundRequest(orderId, amount, "asked through the assistant");
@@ -74,6 +76,7 @@ class AssistantTools {
             actions(context).add(done);
             return done;
         } catch (ResponseStatusException e) {
+            audit.record(user(context).getName(), "AI_REFUSED", "requestRefund " + orderId);
             return "Refund not possible";
         }
     }

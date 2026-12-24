@@ -126,6 +126,25 @@ Customers add private documents; support publishes shared ones. The assistant se
 `alice`, `bob`, `dave`, `erin` and `frank` are customers. The real model setup also needs
 `nomic-embed-text` in Ollama.
 
+## Phase 6 attacks: flooding, and attacks nobody notices
+
+| ID | Vulnerable | Hardened |
+| --- | --- | --- |
+| A8 | One address sends any number of requests | The proxy refuses above 50 a second (bursts of 100) |
+| A8 | One account uploads without end | 30 document calls and 10 questions a minute per user |
+| I8 | A request that is never finished stays open | Closed after 10 seconds |
+| I8 | A query can run as long as it likes | The application account is stopped after 5 seconds |
+| I7 | Probing other people's orders leaves no trace | Every refusal is in the audit log and raises an alert |
+| D7 | The application writes any time into the audit log | The database stamps the time |
+
+The `monitor` service reads the audit log with its own read-only account and certificate, so the API
+cannot read or silence it. It raises an alert, within five minutes of activity, for: five refusals for
+one user, five refund requests in total, or eight assistant questions from one user. Watch it with:
+
+```bash
+docker compose -f portal/compose.yaml logs -f monitor
+```
+
 ## Zero trust: every hop (hardened stack)
 
 | Hop | Protection | Attack tried |
@@ -134,6 +153,7 @@ Customers add private documents; support publishes shared ones. The assistant se
 | Proxy to API | Mutual TLS; the API accepts only the proxy's certificate | No certificate, another authority's, another service's |
 | API to database | Mutual TLS and password; certificate name must match the user | No encryption, password without certificate, superuser |
 | Proxy and API to Keycloak | Mutual TLS | No certificate |
+| Monitor to database | Mutual TLS and password; read-only on the audit log | The app account reading it |
 | Keycloak to database | Mutual TLS and password; its own database | The app account opening it |
 
 `setup-certs.sh` creates the lab authority and one certificate per service in `secrets/certs`.
@@ -150,6 +170,10 @@ not capture network traffic.
 - The hop from the API to Ollama is plain HTTP with no authentication, and that override gives the API
   a way to reach this machine.
 - Chat history and rate limits live in one API instance's memory.
+- Alerts are only printed in the monitor's log; nothing is sent to a person.
+- Requests the proxy refuses for flooding, and calls without a login, are not in the audit log.
+- A broken-into API cannot read or erase the audit log, but it can add false entries or stop adding them.
+- "Heavy use" counts questions, not model tokens.
 - A reply can still be wrong. The "Done" lines and the order screen are the facts.
 - Search always returns the closest three pieces, relevant or not, so "Read document" can list unrelated ones.
 - The import host check resolves the name separately from the request (DNS rebinding is not covered).

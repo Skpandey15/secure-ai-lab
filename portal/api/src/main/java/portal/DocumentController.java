@@ -19,11 +19,14 @@ import org.springframework.web.server.ResponseStatusException;
 @Profile("!vulnerable")
 class DocumentController {
     private static final int PER_USER = 20;
+    private static final int PER_MINUTE = 30;
     private final DocumentStore store;
+    private final RateLimiter limits;
     private final RowSecurity rows;
     private final AuditLog audit;
 
-    DocumentController(DocumentStore store, RowSecurity rows, AuditLog audit) {
+    DocumentController(DocumentStore store, RowSecurity rows, AuditLog audit, RateLimiter limits) {
+        this.limits = limits;
         this.store = store;
         this.rows = rows;
         this.audit = audit;
@@ -39,11 +42,13 @@ class DocumentController {
     @PostMapping("/api/documents")
     DocumentStore.Summary upload(@RequestParam MultipartFile file, @RequestParam(defaultValue = "false") boolean shared,
             Authentication user) throws IOException {
+        limits.check("documents", user.getName(), PER_MINUTE);
         return save(UploadRules.name(file.getOriginalFilename()), UploadRules.text(file.getBytes()), shared, user);
     }
 
     @PostMapping("/api/documents/import")
     DocumentStore.Summary importFrom(@RequestBody Import request, Authentication user) {
+        limits.check("documents", user.getName(), PER_MINUTE);
         return save("imported.txt", UploadRules.text(UploadRules.fetch(request.url())), false, user);
     }
 

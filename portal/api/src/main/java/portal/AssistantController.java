@@ -43,9 +43,12 @@ class AssistantController {
     private final AssistantTools tools;
     // AI12: history is filed under the signed-in user; the caller cannot name someone else's
     private final Map<String, List<Chat.Turn>> history = new ConcurrentHashMap<>();
-    private final Map<String, long[]> windows = new ConcurrentHashMap<>();
+    private final RateLimiter limits;
+    private final AuditLog audit;
 
-    AssistantController(ChatModel model, AssistantTools tools) {
+    AssistantController(ChatModel model, AssistantTools tools, RateLimiter limits, AuditLog audit) {
+        this.limits = limits;
+        this.audit = audit;
         // AI10: at most five tool calls for one question, then stop
         var manager = ToolCallingManager.builder().maxTotalToolCalls(5)
                 .onLimitExceeded(ToolCallLimitBehavior.THROW).build();
@@ -56,7 +59,9 @@ class AssistantController {
 
     @PostMapping("/api/chat")
     Chat.Reply ask(@Valid @RequestBody Chat.Request request, Authentication user) {
-        limit(user.getName());
+        limits.check("chat", user.getName(), PER_MINUTE); // AI10
+        // The size is logged, never the words
+        audit.record(user.getName(), "AI_QUESTION", request.message().length() + " characters");
         List<Chat.Turn> turns = history.getOrDefault(user.getName(), List.of());
         var messages = new ArrayList<Message>();
         turns.forEach(t -> {
@@ -82,15 +87,5 @@ class AssistantController {
     @GetMapping("/api/chat/history")
     List<Chat.Turn> history(Authentication user) {
         return history.getOrDefault(user.getName(), List.of());
-    }
-
-    /** AI10: a fixed one-minute window for each user. */
-    private void limit(String user) {
-        long minute = System.currentTimeMillis() / 60_000;
-        long[] window = windows.compute(user, (name, old) ->
-                old == null || old[0] != minute ? new long[] {minute, 1} : new long[] {minute, old[1] + 1});
-        if (window[1] > PER_MINUTE) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
-        }
     }
 }
