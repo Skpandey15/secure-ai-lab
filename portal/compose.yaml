@@ -1,8 +1,23 @@
 # Hardened stack. Only the proxy is published, and only on this machine. Every hop uses TLS.
 # Each service mounts only its own private key; the authority keys are mounted nowhere.
 name: portal
+
+# I4: what every service gets. Nothing can be written except the few in-memory folders each one names.
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   db:
+    <<: *hardened
+    user: postgres
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql:mode=1777
+      - /var/lib/postgresql/tls:uid=999,gid=999,mode=0700
+    mem_limit: 512m
+    pids_limit: 200
     image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     environment:
       POSTGRES_DB: portal
@@ -14,16 +29,23 @@ services:
       - ./db/pg_hba.conf:/etc/portal/pg_hba.conf:ro
       - ./secrets/certs/db.crt:/certs/db.crt:ro
       - ./secrets/certs/db.key:/certs/db.key:ro
+      - ./secrets/certs/backup.crt:/certs/backup.crt:ro # public half only
       - ./secrets/certs/ca.crt:/certs/ca.crt:ro
       - pgdata:/var/lib/postgresql/data
     entrypoint: ["/usr/local/bin/start-tls.sh"]
-    networks: [backend]
+    networks: [data, audit]
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5432"] # open port only, so no failed logins
       interval: 3s
       retries: 30
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    <<: *hardened
+    build: ./keycloak
+    tmpfs:
+      - /tmp:mode=1777
+      - /opt/keycloak/data:mode=1777
+    mem_limit: 1536m
+    pids_limit: 512
     entrypoint: ["/opt/portal/start.sh"]
     environment:
       KC_DB: postgres
@@ -52,12 +74,16 @@ services:
       - ./secrets/certs/keycloak-db.pk8:/certs/keycloak-db.pk8:ro
     depends_on:
       db: { condition: service_healthy }
-    networks: [frontend, backend]
+    networks: [app, data]
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
       interval: 5s
       retries: 60
   api:
+    <<: *hardened
+    tmpfs: ["/tmp"]
+    mem_limit: 768m
+    pids_limit: 256
     build: ./api
     secrets: [app_password, migrator_password, client_secret]
     volumes:
@@ -72,13 +98,17 @@ services:
       - ./secrets/certs/api-client.key:/certs/api-client.key:ro
     depends_on:
       db: { condition: service_healthy }
-    networks: [frontend, backend]
+    networks: [app, data]
     # Calling the API now needs the proxy's certificate, so only check that the port is open
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
       interval: 3s
       retries: 30
   monitor: # prints alerts: docker-compose -f portal/compose.yaml logs -f monitor
+    <<: *hardened
+    tmpfs: ["/tmp"]
+    mem_limit: 128m
+    pids_limit: 32
     image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
     entrypoint: ["sh", "/usr/local/bin/monitor.sh"]
     user: postgres
@@ -90,10 +120,18 @@ services:
       - ./secrets/certs/auditor.key:/certs/auditor.key:ro
     depends_on:
       api: { condition: service_healthy } # the API creates the tables
-    networks: [backend]
+    networks: [audit]
   ui:
+    <<: *hardened
+    user: "101:101" # nginx, not root
+    tmpfs:
+      - /tmp
+      - /run:mode=1777
+      - /var/cache/nginx:mode=1777
+    mem_limit: 128m
+    pids_limit: 64
     build: ./ui
-    ports: ["127.0.0.1:8443:443"]
+    ports: ["127.0.0.1:8443:8443"]
     volumes:
       - ./ui/nginx.tls.conf:/etc/nginx/conf.d/default.conf:ro
       - ./secrets/certs/ui.crt:/certs/ui.crt:ro
@@ -104,10 +142,15 @@ services:
     depends_on:
       api: { condition: service_healthy }
       keycloak: { condition: service_healthy }
-    networks: [frontend]
+    networks: [edge, app]
+# I2: "internal" networks have no route to the internet or to this machine
 networks:
-  frontend:
-  backend:
+  edge:
+  app:
+    internal: true
+  data:
+    internal: true
+  audit:
     internal: true
 volumes:
   pgdata:

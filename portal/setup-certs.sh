@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 mkdir -p secrets/certs
 chmod 700 secrets
 cd secrets/certs
-[ "${1:-}" != "--force" ] && [ -f done-v3 ] && exit 0
+[ "${1:-}" != "--force" ] && [ -f done-v4 ] && exit 0
 rm -f ./*
 
 ca() { # name
@@ -40,6 +40,8 @@ issue proxy proxy ca clientAuth
 issue app app ca clientAuth
 issue migrator migrator ca clientAuth
 issue auditor auditor ca clientAuth
+# D6: backups are encrypted to this certificate; only the private key can open them
+issue backup backup ca emailProtection
 issue rogue proxy rogue-ca clientAuth
 # The PostgreSQL JDBC driver wants the key in PKCS#8 DER form
 for n in app migrator keycloak-db; do
@@ -50,4 +52,4 @@ done
 # The authority keys are mounted nowhere.
 chmod 644 ./*.crt ./*.key ./*.pk8
 chmod 600 ca.key rogue-ca.key
-touch done-v3
+touch done-v4

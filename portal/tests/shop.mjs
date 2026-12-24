@@ -181,7 +181,7 @@ export function shopAttacks({ vulnerable, base, sql, admin, password, insider, s
   })
 
   test('Zero trust: a caller without a certificate reaches Keycloak', hardenedOnly, () => {
-    const result = insider('frontend', ['curl', '-sk', '-o', '/dev/null', '-w', '%{http_code}', '-m', '10',
+    const result = insider('app', ['curl', '-sk', '-o', '/dev/null', '-w', '%{http_code}', '-m', '10',
       'https://keycloak:8443/auth/realms/portal'])
     assert.equal(result.stdout, '000')
   })

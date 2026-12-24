@@ -8,4 +8,4 @@ export KC_DB_PASSWORD="$(< /run/secrets/keycloak_db_password)"
 export KC_BOOTSTRAP_ADMIN_PASSWORD="$(< /run/secrets/keycloak_admin_password)"
 export PORTAL_CLIENT_SECRET="$(< /run/secrets/client_secret)"
 export LAB_USER_PASSWORD="$(< /run/secrets/user_password)"
-exec /opt/keycloak/bin/kc.sh start --import-realm
+exec /opt/keycloak/bin/kc.sh start --optimized --import-realm

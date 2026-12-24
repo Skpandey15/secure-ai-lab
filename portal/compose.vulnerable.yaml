@@ -16,6 +16,7 @@ services:
       retries: 30
   api:
     build: ./api
+    user: root # FLAW (I4): and every other container keeps the defaults
     environment:
       SPRING_PROFILES_ACTIVE: vulnerable
     depends_on:

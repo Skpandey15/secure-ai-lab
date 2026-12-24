@@ -145,6 +145,38 @@ one user, five refund requests in total, or eight assistant questions from one u
 docker compose -f portal/compose.yaml logs -f monitor
 ```
 
+## Phase 7 attacks: containers, networks, backups, releases
+
+| ID | Vulnerable | Hardened |
+| --- | --- | --- |
+| I4 | Containers run as root and can rewrite the website | No root, read-only files, no capabilities |
+| I8 | One container can take all memory and processes | Each has a limit |
+| I2 | A broken-into service can reach the internet and every other service | Internal networks; only the proxy's has a way out |
+| D6 | A backup file is readable | Encrypted and tamper-evident; the server holds no key to open it |
+| AI9 | Whatever is installed under the model's name is used | The API refuses to start unless the digest is approved |
+| I6 | | Images and CI actions are pinned; the built jar gets a signed provenance statement |
+
+**Backups.** `portal/backup.sh` writes to `portal/backups/`. To open one, use the private key in
+`secrets/certs` (in real use it would be kept somewhere else, and `setup-certs.sh --force` would
+replace it, so old backups need the old key):
+
+```bash
+openssl cms -decrypt -binary -inform DER -recip portal/secrets/certs/backup.crt -inkey portal/secrets/certs/backup.key -in BACKUP_FILE
+```
+
+That needs OpenSSL 3; the `openssl` that ships with macOS cannot open these files.
+
+**Model digests** are in `application.yml`. Yours may differ; see them with `curl localhost:11434/api/tags`.
+
+**Release.** After all CI jobs pass on `main`, the jar is uploaded with a provenance statement. Check one with:
+
+```bash
+gh attestation verify api.jar --repo Skpandey15/secure-ai-lab
+```
+
+**Developer account (I7)** is protected by settings on GitHub, not by files here: multi-factor login,
+and a protected `main` branch.
+
 ## Zero trust: every hop (hardened stack)
 
 | Hop | Protection | Attack tried |
@@ -166,7 +198,11 @@ not capture network traffic.
 ## Limits
 
 - Gradle checksums were recorded from the first download, so they detect later changes only.
-- No certificate revocation or automatic renewal. Containers are not yet hardened (phase 7).
+- No certificate revocation or automatic renewal.
+- Container images are not scanned for known flaws, and there is no software bill of materials.
+- The proxy container can still reach the internet: publishing its port needs that network.
+- Model digests are checked when the API starts, not on every question.
+- The database files themselves are not encrypted; that is the job of disk encryption on the host.
 - The hop from the API to Ollama is plain HTTP with no authentication, and that override gives the API
   a way to reach this machine.
 - Chat history and rate limits live in one API instance's memory.

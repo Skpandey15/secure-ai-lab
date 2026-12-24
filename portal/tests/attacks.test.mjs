@@ -10,6 +10,7 @@ import { uiAttacks } from './ui.mjs'
 import { aiAttacks } from './ai.mjs'
 import { ragAttacks } from './rag.mjs'
 import { opsAttacks } from './ops.mjs'
+import { hardeningAttacks } from './hardening.mjs'
 
 const vulnerable = process.env.MODE === 'vulnerable'
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -39,38 +40,36 @@ function sql(user, password, statement,
     prepare = `install -m 600 /c/${certificate}.key /tmp/key && `
     target += ` sslcert=/c/${certificate}.crt sslkey=/tmp/key`
   }
-  const result = insider('backend', POSTGRES, ['bash', '-c',
+  const result = insider('data', POSTGRES, ['bash', '-c',
     `${prepare}PGPASSWORD="$1" exec psql "$2" -tAc "$3"`, 'psql', password, target, statement])
   if (result.status !== 0) throw new Error(result.stderr)
   return result.stdout.trim()
 }
 
+/** docker compose, for whichever stack is being attacked. */
+function compose(args, options = {}) {
+  const file = vulnerable ? 'compose.vulnerable.yaml' : 'compose.yaml'
+  const plugin = spawnSync('docker', ['compose', 'version']).status === 0
+  return spawnSync(plugin ? 'docker' : 'docker-compose', [...(plugin ? ['compose'] : []), '-f', file, ...args],
+    { cwd: root, encoding: 'utf8', ...options })
+}
+
 /** Looks at or resets data as the database administrator, over the socket inside the database container. */
 function admin(statement) {
-  const file = vulnerable ? 'compose.vulnerable.yaml' : 'compose.yaml'
-  const args = ['-f', file, 'exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'portal', '-tAc', statement]
-  const plugin = spawnSync('docker', ['compose', 'version']).status === 0
-  const result = spawnSync(plugin ? 'docker' : 'docker-compose', plugin ? ['compose', ...args] : args,
-    { cwd: root, encoding: 'utf8' })
+  const result = compose(['exec', '-T', 'db', 'psql', '-U', 'postgres', '-d', 'portal', '-tAc', statement])
   if (result.status !== 0) throw new Error(result.stderr)
   return result.stdout.trim()
 }
 
 /** What a service has printed, for example the monitor's alerts. */
-function logs(service) {
-  const file = vulnerable ? 'compose.vulnerable.yaml' : 'compose.yaml'
-  const args = ['-f', file, 'logs', '--no-log-prefix', service]
-  const plugin = spawnSync('docker', ['compose', 'version']).status === 0
-  return spawnSync(plugin ? 'docker' : 'docker-compose', plugin ? ['compose', ...args] : args,
-    { cwd: root, encoding: 'utf8' }).stdout
-}
+const logs = (service) => compose(['logs', '--no-log-prefix', service]).stdout
 
-/** Calls the API from the frontend network, bypassing the proxy. Returns the HTTP status, or 0 if refused. */
+/** Calls the API from the application network, bypassing the proxy. Returns the HTTP status, or 0 if refused. */
 function callApi(certificate) {
   const url = vulnerable ? 'http://api:8080/api/products' : 'https://api:8443/api/products'
   const identity = certificate ? ['--cert', `/c/${certificate}.crt`, '--key', `/c/${certificate}.key`] : []
   const trust = vulnerable ? [] : ['--cacert', '/c/ca.crt']
-  const result = insider('frontend', NGINX,
+  const result = insider('app', NGINX,
     ['curl', '-s', '-o', '/dev/null', '-w', '%{http_code}', '-m', '10', ...trust, ...identity, url])
   return Number(result.stdout)
 }
@@ -166,3 +165,4 @@ uiAttacks({ vulnerable, base, admin, root, ...people })
 aiAttacks({ vulnerable, admin, ...people })
 ragAttacks({ vulnerable, admin, ...people })
 opsAttacks({ vulnerable, base, sql, admin, password, logs, ca: vulnerable ? undefined : readFileSync(`${certs}/ca.crt`), ...people })
+hardeningAttacks({ vulnerable, base, root, certs, compose, image: POSTGRES, fakeImage: NGINX })

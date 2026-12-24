@@ -10,3 +10,6 @@ services:
       SPRING_AI_OLLAMA_EMBEDDING_MODEL: nomic-embed-text
       SPRING_AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
     extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [app, data, egress] # the only case where the API has a way out
+networks:
+  egress:
