@@ -174,8 +174,10 @@ That needs OpenSSL 3; the `openssl` that ships with macOS cannot open these file
 gh attestation verify api.jar --repo Skpandey15/secure-ai-lab
 ```
 
-**Developer account (I7)** is protected by settings on GitHub, not by files here: multi-factor login,
-and a protected `main` branch.
+**Developer account (I7)** is protected by settings on GitHub, not by files here. `main` takes changes
+only through a pull request whose CI checks pass, the owner included, and cannot be force-pushed or
+deleted. No approval is required, because a lone developer cannot approve their own pull request.
+Multi-factor login is a setting on the account.
 
 ## Zero trust: every hop (hardened stack)
 
