@@ -11,6 +11,7 @@ import { aiAttacks } from './ai.mjs'
 import { ragAttacks } from './rag.mjs'
 import { opsAttacks } from './ops.mjs'
 import { hardeningAttacks } from './hardening.mjs'
+import { agentAttacks } from './agents.mjs'
 
 const vulnerable = process.env.MODE === 'vulnerable'
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -164,5 +165,6 @@ const people = shopAttacks({
 uiAttacks({ vulnerable, base, admin, root, ...people })
 aiAttacks({ vulnerable, admin, ...people })
 ragAttacks({ vulnerable, admin, ...people })
+agentAttacks({ vulnerable, base, admin, compose, ...people, signIn: { password: vulnerable ? undefined : readFileSync(`${certs}/../user_password`, 'utf8') } })
 opsAttacks({ vulnerable, base, sql, admin, password, logs, ca: vulnerable ? undefined : readFileSync(`${certs}/ca.crt`), ...people })
 hardeningAttacks({ vulnerable, base, root, certs, compose, image: POSTGRES, fakeImage: NGINX })

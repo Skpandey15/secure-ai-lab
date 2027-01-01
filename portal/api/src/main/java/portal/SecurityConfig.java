@@ -31,7 +31,8 @@ class SecurityConfig {
                         .requestMatchers("/api/products", "/api/health", "/api/orders", "/api/orders/*",
                                 "/api/refunds", "/api/me", "/api/support/refunds", "/api/support/refunds/*",
                                 "/api/chat", "/api/chat/history",
-                                "/api/documents", "/api/documents/import").permitAll()
+                                "/api/documents", "/api/documents/import",
+                                "/mcp", "/api/support/agent/review").permitAll() // FLAW (ASI03): MCP without a login
                         .anyRequest().denyAll())
                 .build();
     }

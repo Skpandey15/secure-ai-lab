@@ -85,7 +85,7 @@ services:
     mem_limit: 768m
     pids_limit: 256
     build: ./api
-    secrets: [app_password, migrator_password, client_secret]
+    secrets: [app_password, migrator_password, client_secret, courier_key]
     volumes:
       - ./secrets/certs/ca.crt:/certs/ca.crt:ro
       - ./secrets/certs/api.crt:/certs/api.crt:ro
@@ -98,12 +98,25 @@ services:
       - ./secrets/certs/api-client.key:/certs/api-client.key:ro
     depends_on:
       db: { condition: service_healthy }
-    networks: [app, data]
+    networks: [app, data, partner]
     # Calling the API now needs the proxy's certificate, so only check that the port is open
     healthcheck:
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
       interval: 3s
       retries: 30
+  courier: # a stand-in for a partner's MCP server: on its own network, with nothing of ours but its key
+    <<: *hardened
+    tmpfs: ["/tmp"]
+    mem_limit: 256m
+    pids_limit: 128
+    build: ./api
+    entrypoint: ["java", "-Dloader.main=portal.Courier", "-cp", "/app/api.jar", "org.springframework.boot.loader.launch.PropertiesLauncher"]
+    secrets: [courier_key]
+    volumes:
+      - ./secrets/certs/ca.crt:/certs/ca.crt:ro
+      - ./secrets/certs/courier.crt:/certs/courier.crt:ro
+      - ./secrets/certs/courier.key:/certs/courier.key:ro
+    networks: [partner]
   monitor: # prints alerts: docker-compose -f portal/compose.yaml logs -f monitor
     <<: *hardened
     tmpfs: ["/tmp"]
@@ -152,6 +165,8 @@ networks:
     internal: true
   audit:
     internal: true
+  partner:
+    internal: true
 volumes:
   pgdata:
 secrets:
@@ -163,3 +178,4 @@ secrets:
   client_secret: { file: ./secrets/client_secret }
   user_password: { file: ./secrets/user_password }
   auditor_password: { file: ./secrets/auditor_password }
+  courier_key: { file: ./secrets/courier_key }
