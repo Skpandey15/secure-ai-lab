@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 mkdir -p secrets/certs
 chmod 700 secrets
 cd secrets/certs
-[ "${1:-}" != "--force" ] && [ -f done-v4 ] && exit 0
+[ "${1:-}" != "--force" ] && [ -f done-v5 ] && exit 0
 rm -f ./*
 
 ca() { # name
@@ -33,6 +33,7 @@ issue ui localhost ca serverAuth "DNS:localhost,IP:127.0.0.1"
 issue api api ca serverAuth "DNS:api"
 issue db db ca serverAuth "DNS:db"
 issue keycloak keycloak ca serverAuth "DNS:keycloak"
+issue courier courier ca serverAuth "DNS:courier" # the partner's server
 issue api-client api ca clientAuth # the API calling Keycloak
 issue keycloak-db keycloak ca clientAuth
 issue proxy proxy ca clientAuth
@@ -52,4 +53,4 @@ done
 # The authority keys are mounted nowhere.
 chmod 644 ./*.crt ./*.key ./*.pk8
 chmod 600 ca.key rogue-ca.key
-touch done-v4
+touch done-v5

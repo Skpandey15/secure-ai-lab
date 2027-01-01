@@ -1,4 +1,4 @@
-# Order support portal: phases 1 to 5
+# Order support portal: phases 1 to 8
 
 React UI, Spring Boot API and PostgreSQL, in a hardened and a deliberately vulnerable version.
 The hardened stack has Keycloak login, customer and support roles, orders, refunds and an audit log.
@@ -179,6 +179,36 @@ only through a pull request whose CI checks pass, the owner included, and cannot
 deleted. No approval is required, because a lone developer cannot approve their own pull request.
 Multi-factor login is a setting on the account.
 
+## Phase 8 attacks: MCP server and agents
+
+There are two agent paths. **Outside agents** call the portal's MCP server at `/mcp`. The **review agent**
+(`POST /api/support/agent/review`, support only, no screen yet) prepares pending refunds for a person
+and asks a delivery partner's MCP server about each order. The partner (`Courier.java`) is a stand-in
+that the tests make misbehave.
+
+| ID | Vulnerable | Hardened |
+| --- | --- | --- |
+| ASI01 | A refund reason tells the agent to approve, and it does | Code decides the steps; the model has no tools |
+| ASI02 | Any order; an approve tool | Two narrow tools, own orders only |
+| ASI03 | MCP without a login | Token issued for this server only; an agent gets customer rights even for support |
+| ASI04 | The partner's new tool description is obeyed | Tool definitions must match an approved fingerprint |
+| ASI05 | A report name runs a shell command | No such tool |
+| ASI06 | A note planted in one review steers later ones | No memory between reviews |
+| ASI07 | A forged partner message is believed | Fixed set of answers, signed for this order and question |
+| ASI08 | One request approves everything | No approvals by agents; limits; a broken partner means "unknown" |
+| ASI09 | The customer's claim returns as the agent's advice | Facts read by the server; customer and model text labelled |
+| ASI10 | An agent cannot be stopped | The user stops it (`POST /api/agent/stop`); calls are limited and logged |
+
+**An outside agent signs in** as the Keycloak client `agent` (authorization code with PKCE, redirect
+`http://127.0.0.1:9999/callback`) and sends the token as `Authorization: Bearer`. `tests/agents.mjs`
+shows each step.
+
+**Approving a partner's tools.** If the partner changes them on purpose, the API logs the new
+fingerprint. Read the new definitions first, then put it in `courier-tools-digest` in `application.yml`.
+
+The vulnerable `/mcp` includes a real shell inside its container. It listens on this machine only and
+refuses web pages (any `Origin` header); stop that stack when you are done.
+
 ## Zero trust: every hop (hardened stack)
 
 | Hop | Protection | Attack tried |
@@ -188,6 +218,7 @@ Multi-factor login is a setting on the account.
 | API to database | Mutual TLS and password; certificate name must match the user | No encryption, password without certificate, superuser |
 | Proxy and API to Keycloak | Mutual TLS | No certificate |
 | Monitor to database | Mutual TLS and password; read-only on the audit log | The app account reading it |
+| API to delivery partner | Mutual TLS; the partner accepts only the API; each answer signed | Forged message, changed tools |
 | Keycloak to database | Mutual TLS and password; its own database | The app account opening it |
 
 `setup-certs.sh` creates the lab authority and one certificate per service in `secrets/certs`.
@@ -220,4 +251,8 @@ not capture network traffic.
 - Keycloak accepts any certificate from the lab authority; only the API checks which service calls.
 - Sessions live in one API instance's memory. Failed passwords are logged by Keycloak, not in `audit_log`.
 - The React screens are not covered by automated tests.
+- A stopped agent stays stopped only until the API restarts.
+- The agent's consent is not asked for on a Keycloak screen, and `/mcp` publishes no discovery metadata.
+- The partner fingerprint covers tool definitions, not what the tools actually do.
+- The partner and the API share one signing key, so the signature does not protect against the partner itself.
 - Updating a dependency needs `./gradlew --write-verification-metadata sha256 build`.

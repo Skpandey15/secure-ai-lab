@@ -2,6 +2,9 @@ portal:
   allowed-caller: proxy # the common name in the only client certificate we accept
   public-url: https://127.0.0.1:8443
   model: scripted # "ollama" uses the real local model (compose.ollama.yaml)
+  # Phase 8: the delivery partner's MCP server, and the fingerprint of the tools we approved (ASI04)
+  courier-url: https://courier:8443/mcp
+  courier-tools-digest: 03665c330db7b81dc7fdfe861110e19f92e5c0397ecbf95741c7033ae8e89453
   # AI9: approved weights. See yours with: curl localhost:11434/api/tags
   # Two entries here because two different builds are installed under this one name
   chat-model-digests: 150d0fd8d91b96558d6ef568679ccb02e07426942be6cbffd5a93ee18119783c,afc64477bb4b70fee70846f2eaac12a83ee250b70fd87139bc02f7b4f29a3fc1
@@ -29,6 +32,10 @@ spring:
       max-file-size: 100KB
       max-request-size: 120KB
   ai:
+    mcp:
+      server:
+        protocol: STATELESS # no server-side session that could be stolen or piled up
+        name: portal
     model:
       chat: none
       embedding: none
@@ -96,3 +103,4 @@ server:
     enabled: false
 portal:
   allowed-caller: ""
+  courier-url: http://courier:8080/mcp

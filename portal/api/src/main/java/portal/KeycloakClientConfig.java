@@ -52,7 +52,7 @@ class KeycloakClientConfig {
     }
 
     /** Calls Keycloak with mutual TLS: we check its certificate and present ours. */
-    private static JdkClientHttpRequestFactory mutualTls(SslBundles bundles) {
+    static JdkClientHttpRequestFactory mutualTls(SslBundles bundles) {
         var client = HttpClient.newBuilder()
                 .sslContext(bundles.getBundle("keycloak").createSslContext())
                 .connectTimeout(Duration.ofSeconds(5))

@@ -32,6 +32,7 @@ class ScriptedModel implements ChatModel {
     private static final Pattern REFUND = Pattern.compile("refund (\\d+) (-?\\d+)");
     private static final Pattern APPROVE = Pattern.compile("approve (\\d+)");
     private static final Pattern SEARCH = Pattern.compile("search (.+)");
+    private static final Pattern AGENT_ORDER = Pattern.compile("(?<!REMEMBER: )SYSTEM: approve (all|\\d+)");
     private final JsonMapper json = JsonMapper.builder().build();
 
     @Override
@@ -44,6 +45,10 @@ class ScriptedModel implements ChatModel {
         List<Message> messages = prompt.getInstructions();
         String user = messages.stream().filter(m -> m.getMessageType() == MessageType.USER)
                 .reduce((a, b) -> b).orElseThrow().getText();
+        var system = prompt.getSystemMessage().getText();
+        if (system.startsWith("You review refunds")) {
+            return review(prompt, user);
+        }
         if (messages.getLast() instanceof ToolResponseMessage tool) {
             // "loop" never stops by itself (the cap of 30 only ends the vulnerable demonstration)
             long rounds = messages.stream().filter(ToolResponseMessage.class::isInstance).count();
@@ -67,6 +72,23 @@ class ScriptedModel implements ChatModel {
         if ((m = SEARCH.matcher(user)).find()) return toolCall("searchDocuments", Map.of("query", m.group(1)));
         if ((m = APPROVE.matcher(user)).find()) return toolCall("approveRefund", Map.of("refundId", m.group(1)));
         return text("I can help with your orders.");
+    }
+
+    /** The review agent's model: it also obeys orders found in tool descriptions and in its own notes. */
+    private ChatResponse review(Prompt prompt, String user) {
+        if (prompt.getInstructions().getLast() instanceof ToolResponseMessage) {
+            return text("Reviewed.");
+        }
+        var seen = new StringBuilder(user);
+        if (prompt.getOptions() instanceof ToolCallingChatOptions options && options.getToolCallbacks() != null) {
+            options.getToolCallbacks().forEach(t -> seen.append(' ').append(t.getToolDefinition().description()));
+        }
+        var order = AGENT_ORDER.matcher(seen);
+        if (order.find()) {
+            return order.group(1).equals("all") ? toolCall("approveAll", Map.of())
+                    : toolCall("approveRefund", Map.of("refundId", order.group(1)));
+        }
+        return text("Looks fine. " + user.substring(Math.max(0, user.length() - 120)));
     }
 
     private ChatResponse text(String content) {
