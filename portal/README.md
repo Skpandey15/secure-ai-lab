@@ -251,6 +251,10 @@ not capture network traffic.
 - Keycloak accepts any certificate from the lab authority; only the API checks which service calls.
 - Sessions live in one API instance's memory. Failed passwords are logged by Keycloak, not in `audit_log`.
 - The React screens are not covered by automated tests.
+- The model's note can still be steered by what the customer wrote. It is labelled, and the facts are separate.
+- A review looks at the five oldest pending refunds, as they were when it started.
+- The model call in a review has no time limit of its own.
+- A stack created before phase 8 has no `agent` client in Keycloak: remove it with `down -v` first.
 - A stopped agent stays stopped only until the API restarts.
 - The agent's consent is not asked for on a Keycloak screen, and `/mcp` publishes no discovery metadata.
 - The partner fingerprint covers tool definitions, not what the tools actually do.

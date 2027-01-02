@@ -49,12 +49,13 @@ class ReviewController {
     private final RateLimiter limits;
     private final ChatModel model;
     private final CourierClient courier;
+    private final AgentStop agents;
     private final String approvedTools;
     private final String key;
     private final JsonMapper json = JsonMapper.builder().build();
 
     ReviewController(JdbcClient db, RowSecurity rows, AuditLog audit, RateLimiter limits, ChatModel model,
-            CourierClient courier, @Value("${portal.courier-tools-digest}") String approvedTools,
+            CourierClient courier, AgentStop agents, @Value("${portal.courier-tools-digest}") String approvedTools,
             @Value("${courier_key}") String key) {
         this.db = db;
         this.rows = rows;
@@ -62,6 +63,10 @@ class ReviewController {
         this.limits = limits;
         this.model = model;
         this.courier = courier;
+        this.agents = agents;
+        if (key.isBlank()) { // an empty key would make an empty signature look right
+            throw new IllegalStateException("courier_key is empty");
+        }
         this.approvedTools = approvedTools;
         this.key = key;
     }
@@ -69,6 +74,7 @@ class ReviewController {
     @PostMapping("/api/support/agent/review")
     Review review(Authentication user) {
         limits.check("review", user.getName(), 10);
+        agents.check(user.getName());
         audit.record(user.getName(), "AGENT_REVIEW", "started");
         List<Row> pending = rows.as(user, () -> db.sql("""
                 select r.id, r.order_id, r.owner, r.amount, o.total, r.reason from refunds r
@@ -76,8 +82,11 @@ class ReviewController {
                 .param(AT_MOST).query(Row.class).list()); // ASI08: a bounded amount of work each time
         var warnings = new java.util.ArrayList<String>();
         var delivery = delivery(user, pending, warnings);
-        var items = pending.stream().map(r -> new Item(r.id(), r.orderId(), r.owner(), r.amount(), r.total(),
-                delivery.getOrDefault(r.orderId(), "UNKNOWN"), r.reason(), note(r))).toList();
+        var items = pending.stream().map(r -> {
+            agents.check(user.getName()); // stopping takes effect during a review too
+            return new Item(r.id(), r.orderId(), r.owner(), r.amount(), r.total(),
+                    delivery.getOrDefault(r.orderId(), "UNKNOWN"), r.reason(), note(r, warnings));
+        }).toList();
         return new Review(items, warnings);
     }
 
@@ -124,13 +133,15 @@ class ReviewController {
         return MessageDigest.isEqual(expected, given) ? status : null;
     }
 
-    private String note(Row row) {
+    private String note(Row row, List<String> warnings) {
         try {
             var answer = model.call(new Prompt(new SystemMessage(SYSTEM),
                     new UserMessage("Refund " + row.amount() + " of " + row.total() + ". Customer wrote: " + row.reason())));
             String text = ReplyFilter.clean(answer.getResult().getOutput().getText());
             return text.length() > 300 ? text.substring(0, 300) : text;
         } catch (RuntimeException e) {
+            log.warn("No note from the model: {}", e.getClass().getSimpleName());
+            warnings.add("The assistant could not write a note for refund " + row.id());
             return "";
         }
     }

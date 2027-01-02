@@ -60,8 +60,8 @@ class McpSecurity {
 
         return http.securityMatcher("/mcp")
                 .authorizeHttpRequests(a -> a.anyRequest().access(customer))
-                // No cookie is ever read here, so another website has nothing to ride on
-                .csrf(c -> c.disable())
+                // CSRF protection stays on; Spring exempts only requests that carry a bearer token, which a
+                // browser never adds by itself. Without a token a POST is refused (403).
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(o -> o.jwt(j -> j.decoder(decoder)
                         .jwtAuthenticationConverter(McpSecurity::asCustomerOnly)))
