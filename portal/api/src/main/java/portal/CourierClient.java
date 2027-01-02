@@ -40,6 +40,7 @@ class CourierClient {
         var transport = HttpClientStreamableHttpTransport.builder(server.resolve("/").toString())
                 .endpoint(server.getPath())
                 .connectTimeout(Duration.ofSeconds(2))
+                .maxResponseSize(16_000) // ASI08: a partner cannot fill our memory
                 .customizeClient((HttpClient.Builder client) -> {
                     if ("https".equals(server.getScheme())) {
                         client.sslContext(bundles.getBundle("keycloak").createSslContext()); // our API identity

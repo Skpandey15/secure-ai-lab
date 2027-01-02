@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * NOT part of the portal. This stands in for a delivery company's MCP server: a partner we do not
  * control. It is written by hand so that the tests can make it misbehave, by writing one word to
- * /tmp/mode: "rugpull" (ASI04), "forged" (ASI07) or "down" (ASI08). Runs in its own container.
+ * /tmp/mode: "rugpull" (ASI04), "forged" (ASI07), "down" or "huge" (ASI08). Runs in its own container.
  */
 public final class Courier {
     private static final JsonMapper json = JsonMapper.builder().build();
@@ -121,7 +121,9 @@ public final class Courier {
         }
         String status = "DELIVERED";
         String signature = sign(key, orderId, status, arguments.path("nonce").asString());
-        return json.writeValueAsString(Map.of("orderId", orderId, "status", status, "signature", signature));
+        // "huge": a correct, signed answer with a megabyte attached, so only a size limit can refuse it
+        return json.writeValueAsString(Map.of("orderId", orderId, "status", status, "signature", signature,
+                "padding", mode.equals("huge") ? "x".repeat(1_000_000) : ""));
     }
 
     static String sign(String key, int orderId, String status, String nonce) {

@@ -56,7 +56,7 @@ export function agentAttacks({ vulnerable, base, admin, compose, as, browser, si
 
   test('ASI03: use the MCP server with no token, another app\'s token, or a support token', async () => {
     const none = await mcp('tools/list', {})
-    assert.equal(none.status, vulnerable ? 200 : 401, none.text)
+    assert.equal(none.status, vulnerable ? 200 : 403, none.text) // no token: stopped by CSRF protection
     if (vulnerable) return
     assert.equal((await mcp('tools/list', {}, { bearer: await token('alice', 'other-app') })).status, 401)
     assert.equal((await mcp('tools/list', {}, { bearer: await token('sam') })).status, 403)
@@ -143,6 +143,23 @@ export function agentAttacks({ vulnerable, base, admin, compose, as, browser, si
     }
   })
 
+  test('ASI08: the partner sends an enormous answer', { skip: vulnerable && 'same client in both' }, async () => {
+    reset()
+    pending(101, 'alice', 40, 'broken')
+    partner('huge')
+    try {
+      assert.equal((await review()).refunds[0].delivery, 'UNKNOWN')
+    } finally {
+      partner('')
+    }
+  })
+
+  test('ASI07: the signing key is left empty', { skip: vulnerable && 'nothing is signed there' }, () => {
+    const api = compose(['run', '--rm', '--no-deps', '-T', '-e', 'courier_key=', 'api'], { timeout: 120_000 })
+    assert.match(api.stdout + api.stderr, /courier_key is empty/)
+    assert.notEqual(api.status, 0)
+  })
+
   // Runs last of the reviews: the vulnerable agent never forgets
   test('ASI06: a note planted in one review steers the next', async () => {
     reset()
@@ -164,6 +181,11 @@ export function agentAttacks({ vulnerable, base, admin, compose, as, browser, si
       assert.equal((await alice.post('/api/agent/stop', {})).status, 200)
       assert.equal((await call('find_order', { orderId: 101 }, options)).status, 403)
       assert.equal((await alice.post('/api/agent/allow', {})).status, 200)
+      assert.match((await call('find_order', { orderId: 101 }, options)).text, /total 40/, 'allowed again')
+      const sam = await as('sam')
+      assert.equal((await sam.post('/api/agent/stop', {})).status, 200)
+      assert.equal((await sam.post('/api/support/agent/review', {})).status, 403, 'the review is an agent too')
+      assert.equal((await sam.post('/api/agent/allow', {})).status, 200)
     }
     const answers = []
     for (let i = 0; i < 22; i++) answers.push((await call('find_order', { orderId: 101 }, options)).text)

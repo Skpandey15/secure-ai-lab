@@ -12,6 +12,8 @@ repositories { mavenCentral() }
 dependencies {
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
     implementation platform('org.springframework.ai:spring-ai-bom:2.1.1')
+    // I5: the MCP libraries ask for Jackson 3.2.1, which has known flaws
+    implementation platform('tools.jackson:jackson-bom:3.2.3')
     implementation 'org.springframework.ai:spring-ai-client-chat'
     implementation 'org.springframework.ai:spring-ai-starter-model-ollama'
     implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc' // also brings the MCP client

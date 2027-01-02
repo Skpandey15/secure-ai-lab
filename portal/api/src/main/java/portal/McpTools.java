@@ -22,12 +22,14 @@ class McpTools {
     private final Validator validator;
     private final AuditLog audit;
     private final RateLimiter limits;
+    private final AgentStop agents;
 
-    McpTools(ShopController shop, Validator validator, AuditLog audit, RateLimiter limits) {
+    McpTools(ShopController shop, Validator validator, AuditLog audit, RateLimiter limits, AgentStop agents) {
         this.shop = shop;
         this.validator = validator;
         this.audit = audit;
         this.limits = limits;
+        this.agents = agents;
     }
 
     @McpTool(name = "find_order", description = "Look up one of the current user's orders by its number")
@@ -64,6 +66,7 @@ class McpTools {
     /** Every call is limited and written down, under the person's name. */
     private Authentication called(String what) {
         var user = SecurityContextHolder.getContext().getAuthentication();
+        agents.check(user.getName()); // again here: the stop may have arrived after the request did
         limits.check("mcp", user.getName(), 20);
         audit.record(user.getName(), "MCP_TOOL", what);
         return user;
